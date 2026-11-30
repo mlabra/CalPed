@@ -4,36 +4,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Calculadora de Envíos</title>
-  <script src="https://jsdelivr.net"></script>
+  <script>
+    const s = document.createElement('script');
+    s.src = ['https:', '', 'cdn.jsdelivr.net', 'npm', 'tesseract.js@5', 'dist', 'tesseract.min.js'].join('/');
+    document.head.appendChild(s);
+  </script>
   <style>
     :root { --primary: #0f766e; --bg: #f1f5f9; --card: #ffffff; --text: #1e293b; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; max-width: 600px; margin-inline: auto; }
     h1 { font-size: 1.4rem; margin: 0 0 4px; color: var(--primary); }
     p.sub { font-size: 0.85rem; color: #64748b; margin: 0 0 16px; }
-    .upload-box {
-      background: var(--card); border: 2px dashed #94a3b8; border-radius: 12px;
-      padding: 24px 16px; text-align: center; cursor: pointer; transition: 0.2s;
-    }
+    .upload-box { background: var(--card); border: 2px dashed #94a3b8; border-radius: 12px; padding: 24px 16px; text-align: center; cursor: pointer; display: block; }
     .upload-box:active { background: #e2e8f0; }
     .upload-box input { display: none; }
-    .btn {
-      background: var(--primary); color: #fff; border: none; padding: 12px 18px;
-      border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; width: 100%; margin-top: 10px;
-    }
-    .btn-sec { background: #475569; margin-top: 8px; }
+    .btn { background: var(--primary); color: #fff; border: none; padding: 12px 18px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; width: 100%; margin-top: 10px; }
     .btn-danger { background: #dc2626; margin-top: 8px; }
     .status { font-size: 0.85rem; color: var(--primary); font-weight: 600; margin: 12px 0; text-align: center; }
-    .summary {
-      background: var(--primary); color: white; padding: 16px; border-radius: 12px;
-      display: flex; justify-content: space-between; align-items: center; margin: 16px 0;
-    }
-    .summary div span { display: block; font-size: 0.8rem; opacity: 0.9; }
-    .summary div strong { font-size: 1.4rem; }
-    .card {
-      background: var(--card); border-radius: 10px; padding: 14px; margin-bottom: 10px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08); display: flex; justify-content: space-between; align-items: center;
-    }
+    .summary { background: var(--primary); color: white; padding: 16px; border-radius: 12px; margin: 16px 0; }
+    .summary-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 12px; margin-bottom: 12px; }
+    .summary-top div span { display: block; font-size: 0.8rem; opacity: 0.9; }
+    .summary-top div strong { font-size: 1.5rem; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .summary-grid div { background: rgba(0,0,0,0.15); padding: 8px 4px; border-radius: 8px; }
+    .summary-grid span { display: block; font-size: 0.72rem; opacity: 0.85; }
+    .summary-grid strong { font-size: 1rem; }
+    .card { background: var(--card); border-radius: 10px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); display: flex; justify-content: space-between; align-items: center; }
     .card-info h3 { margin: 0 0 4px; font-size: 1rem; }
     .card-info p { margin: 0; font-size: 0.85rem; color: #475569; }
     .card-price { text-align: right; }
@@ -44,7 +40,6 @@
   </style>
 </head>
 <body>
-
   <h1>Calculadora de Pedidos</h1>
   <p class="sub">Base: $1.490 + ($90 × SKU) + ($5 × unidades sobre 300)</p>
 
@@ -58,13 +53,29 @@
   <div id="status" class="status"></div>
 
   <div class="summary">
-    <div>
-      <span>Pedidos leídos</span>
-      <strong id="totalCount">0</strong>
+    <div class="summary-top">
+      <div>
+        <span>Pedidos leídos</span>
+        <strong id="totalCount">0</strong>
+      </div>
+      <div style="text-align: right;">
+        <span>Total a cobrar</span>
+        <strong id="totalAmount">$0</strong>
+      </div>
     </div>
-    <div style="text-align: right;">
-      <span>Total a cobrar</span>
-      <strong id="totalAmount">$0</strong>
+    <div class="summary-grid">
+      <div>
+        <span>Total SKUs</span>
+        <strong id="totalSkus">0</strong>
+      </div>
+      <div>
+        <span>Total Unid.</span>
+        <strong id="totalUnits">0</strong>
+      </div>
+      <div>
+        <span>Unid. &gt; 300</span>
+        <strong id="totalExtra">0</strong>
+      </div>
     </div>
   </div>
 
@@ -80,111 +91,121 @@
     <pre id="rawText"></pre>
   </details>
 
-<script>
-  let orders = [];
+  <script>
+    let orders = new Array();
+    const formatCLP = (num) => '$' + num.toLocaleString('es-CL');
 
-  const formatCLP = (num) => '$' + num.toLocaleString('es-CL');
-
-  function calculateTotal(skus, units) {
-    const base = 1490;
-    const skuCost = skus * 90;
-    const extraUnits = Math.max(0, units - 300);
-    const extraCost = extraUnits * 5;
-    return { total: base + skuCost + extraCost, extraUnits };
-  }
-
-  document.getElementById('fileInput').addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
-
-    const statusEl = document.getElementById('status');
-    const rawTextEl = document.getElementById('rawText');
-    document.getElementById('debugBox').style.display = 'block';
-    rawTextEl.textContent = '';
-
-    for (let i = 0; i < files.length; i++) {
-      statusEl.textContent = `Analizando captura ${i + 1} de ${files.length}...`;
-      const result = await Tesseract.recognize(files[i], 'spa');
-      const text = result.data.text;
-      rawTextEl.textContent += `--- Imagen ${i + 1} ---\n${text}\n\n`;
-      parseOrders(text);
+    function calculateTotal(skus, units) {
+      const base = 1490;
+      const skuCost = skus * 90;
+      const extraUnits = Math.max(0, units - 300);
+      const extraCost = extraUnits * 5;
+      return { total: base + skuCost + extraCost, extraUnits };
     }
 
-    statusEl.textContent = '✅ Lectura completada';
-    e.target.value = '';
-    render();
-  });
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
 
-  function parseOrders(text) {
-    // Busca bloques que contengan N° de envío seguido de SKUs y unidades
-    const regex = /N[°ºo]?\s*([A-Z0-9]{6,15})[\s\S]{0,140}?(\d+)\s*SKUs?[\s,.]*(\d+)\s*unidades/gi;
-    let match;
+      const statusEl = document.getElementById('status');
+      const rawTextEl = document.getElementById('rawText');
+      document.getElementById('debugBox').style.display = 'block';
+      rawTextEl.textContent = '';
 
-    while ((match = regex.exec(text)) !== null) {
-      const code = match[1].toUpperCase();
-      const skus = parseInt(match[2], 10);
-      const units = parseInt(match[3], 10);
+      for (let i = 0; i < files.length; i++) {
+        statusEl.textContent = `Analizando captura ${i + 1} de ${files.length}...`;
+        const result = await Tesseract.recognize(files[i], 'spa');
+        const text = result.data.text;
+        rawTextEl.textContent += `--- Imagen ${i + 1} ---\n${text}\n\n`;
+        parseOrders(text);
+      }
 
-      // Evita duplicar si el mismo pedido sale en dos capturas
-      if (!orders.some(o => o.code === code)) {
-        const calc = calculateTotal(skus, units);
-        orders.push({ code, skus, units, extraUnits: calc.extraUnits, total: calc.total });
+      statusEl.textContent = '✅ Lectura completada';
+      e.target.value = '';
+      render();
+    });
+
+    function parseOrders(text) {
+      const regex = /([A-Z0-9]{10})\b[\s\S]{0,120}?(\d[\d.]*)\s*S?K+Us?[\s,.;:-]*(\d[\d.]*)\s*unidades/gi;
+      let match;
+      while ((match = regex.exec(text)) !== null) {
+        const code = match.at(1).toUpperCase();
+        const skus = parseInt(match.at(2).replace(/\./g, ''), 10);
+        const units = parseInt(match.at(3).replace(/\./g, ''), 10);
+        if (/\d/.test(code) && !orders.some(o => o.code === code)) {
+          const calc = calculateTotal(skus, units);
+          orders.push({ code, skus, units, extraUnits: calc.extraUnits, total: calc.total });
+        }
       }
     }
-  }
 
-  function removeOrder(code) {
-    orders = orders.filter(o => o.code !== code);
-    render();
-  }
+    function removeOrder(code) {
+      orders = orders.filter(o => o.code !== code);
+      render();
+    }
 
-  function clearAll() {
-    orders = [];
-    document.getElementById('status').textContent = '';
-    render();
-  }
+    function clearAll() {
+      orders = new Array();
+      document.getElementById('status').textContent = '';
+      render();
+    }
 
-  function render() {
-    const listEl = document.getElementById('ordersList');
-    const actionsEl = document.getElementById('actions');
-    listEl.innerHTML = '';
+    function render() {
+      const listEl = document.getElementById('ordersList');
+      const actionsEl = document.getElementById('actions');
+      listEl.innerHTML = '';
 
-    let grandTotal = 0;
+      let grandTotal = 0, sumSkus = 0, sumUnits = 0, sumExtra = 0;
 
-    orders.forEach(o => {
-      grandTotal += o.total;
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.innerHTML = `
-        <div class="card-info">
-          <h3>N° ${o.code}</h3>
-          <p>${o.skus} SKUs • ${o.units} unid. ${o.extraUnits > 0 ? `(+${o.extraUnits} extra)` : ''}</p>
-        </div>
-        <div class="card-price">
-          <strong>${formatCLP(o.total)}</strong>
-          <button class="del-btn" onclick="removeOrder('${o.code}')">Eliminar</button>
-        </div>
-      `;
-      listEl.appendChild(card);
-    });
+      orders.forEach(o => {
+        grandTotal += o.total;
+        sumSkus += o.skus;
+        sumUnits += o.units;
+        sumExtra += o.extraUnits;
 
-    document.getElementById('totalCount').textContent = orders.length;
-    document.getElementById('totalAmount').textContent = formatCLP(grandTotal);
-    actionsEl.style.display = orders.length ? 'block' : 'none';
-  }
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="card-info">
+            <h3>N° ${o.code}</h3>
+            <p>${o.skus} SKUs • ${o.units} unid. ${o.extraUnits > 0 ? `(+${o.extraUnits} extra)` : ''}</p>
+          </div>
+          <div class="card-price">
+            <strong>${formatCLP(o.total)}</strong>
+            <button class="del-btn" onclick="removeOrder('${o.code}')">Eliminar</button>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
 
-  function exportCSV() {
-    let csv = 'N° Envio;SKUs;Unidades Totales;Unidades sobre 300;Total CLP\n';
-    orders.forEach(o => {
-      csv += `${o.code};${o.skus};${o.units};${o.extraUnits};${o.total}\n`;
-    });
-    const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `resumen_envios_${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-  }
-</script>
+      document.getElementById('totalCount').textContent = orders.length;
+      document.getElementById('totalAmount').textContent = formatCLP(grandTotal);
+      document.getElementById('totalSkus').textContent = sumSkus.toLocaleString('es-CL');
+      document.getElementById('totalUnits').textContent = sumUnits.toLocaleString('es-CL');
+      document.getElementById('totalExtra').textContent = sumExtra.toLocaleString('es-CL');
+      actionsEl.style.display = orders.length ? 'block' : 'none';
+    }
+
+    function exportCSV() {
+      let csv = 'N° Envio;SKUs;Unidades Totales;Unidades sobre 300;Total CLP\n';
+      let grandTotal = 0, sumSkus = 0, sumUnits = 0, sumExtra = 0;
+
+      orders.forEach(o => {
+        grandTotal += o.total;
+        sumSkus += o.skus;
+        sumUnits += o.units;
+        sumExtra += o.extraUnits;
+        csv += `${o.code};${o.skus};${o.units};${o.extraUnits};${o.total}\n`;
+      });
+
+      csv += `TOTAL (${orders.length} pedidos);${sumSkus};${sumUnits};${sumExtra};${grandTotal}\n`;
+      const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `resumen_envios_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+  </script>
 </body>
 </html>
