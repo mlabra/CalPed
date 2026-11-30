@@ -93,6 +93,7 @@
 
   <script>
     let orders = new Array();
+    let orderCounter = 1;
     const formatCLP = (num) => '$' + num.toLocaleString('es-CL');
 
     function calculateTotal(skus, units) {
@@ -126,26 +127,37 @@
     });
 
     function parseOrders(text) {
-      const regex = /([A-Z0-9]{10})\b[\s\S]{0,120}?(\d[\d.]*)\s*S?K+Us?[\s,.;:-]*(\d[\d.]*)\s*unidades/gi;
-      let match;
-      while ((match = regex.exec(text)) !== null) {
-        const code = match.at(1).toUpperCase();
-        const skus = parseInt(match.at(2).replace(/\./g, ''), 10);
-        const units = parseInt(match.at(3).replace(/\./g, ''), 10);
-        if (/\d/.test(code) && !orders.some(o => o.code === code)) {
-          const calc = calculateTotal(skus, units);
-          orders.push({ code, skus, units, extraUnits: calc.extraUnits, total: calc.total });
+      const lines = text.split(/\r?\n/);
+      for (const line of lines) {
+        if (!/KUs,/i.test(line)) continue;
+        const match = line.match(/^\s*(\d[\d.]*)[\s\S]*?KUs,\s*(\d[\d.]*)/i);
+        if (match) {
+          const skus = parseInt(match.at(1).replace(/\./g, ''), 10);
+          const units = parseInt(match.at(2).replace(/\./g, ''), 10);
+          if (!Number.isNaN(skus) && !Number.isNaN(units)) {
+            const calc = calculateTotal(skus, units);
+            orders.push({
+              id: orderCounter,
+              code: `Pedido #${orderCounter}`,
+              skus,
+              units,
+              extraUnits: calc.extraUnits,
+              total: calc.total
+            });
+            orderCounter++;
+          }
         }
       }
     }
 
-    function removeOrder(code) {
-      orders = orders.filter(o => o.code !== code);
+    function removeOrder(id) {
+      orders = orders.filter(o => o.id !== id);
       render();
     }
 
     function clearAll() {
       orders = new Array();
+      orderCounter = 1;
       document.getElementById('status').textContent = '';
       render();
     }
@@ -167,12 +179,12 @@
         card.className = 'card';
         card.innerHTML = `
           <div class="card-info">
-            <h3>N° ${o.code}</h3>
+            <h3>${o.code}</h3>
             <p>${o.skus} SKUs • ${o.units} unid. ${o.extraUnits > 0 ? `(+${o.extraUnits} extra)` : ''}</p>
           </div>
           <div class="card-price">
             <strong>${formatCLP(o.total)}</strong>
-            <button class="del-btn" onclick="removeOrder('${o.code}')">Eliminar</button>
+            <button class="del-btn" onclick="removeOrder(${o.id})">Eliminar</button>
           </div>
         `;
         listEl.appendChild(card);
@@ -187,7 +199,7 @@
     }
 
     function exportCSV() {
-      let csv = 'N° Envio;SKUs;Unidades Totales;Unidades sobre 300;Total CLP\n';
+      let csv = 'Pedido;SKUs;Unidades Totales;Unidades sobre 300;Total CLP\n';
       let grandTotal = 0, sumSkus = 0, sumUnits = 0, sumExtra = 0;
 
       orders.forEach(o => {
